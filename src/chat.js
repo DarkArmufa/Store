@@ -195,8 +195,8 @@ export function chatRoutes(on, db, config, auth, push) {
       peer = { id: ADMIN, name: 'Admin toko' };
     else {
       const q = body.byId === true ? { _id: target } : { nameKey: target.toLowerCase() };
-      const found = await users.findOne(q, { projection: { name: 1 } });
-      expect(found, 404, 'Username tujuan tidak ditemukan.');
+      const found = await users.findOne(q, { projection: { name: 1, banned: 1, deleting: 1 } });
+      expect(found && !found.banned && !found.deleting, 404, 'Akun tujuan tidak tersedia.');
       peer = { id: found._id, name: found.name };
     }
     expect(peer.id !== user.id, 400, 'Pilih pengguna lain untuk memulai chat.');
