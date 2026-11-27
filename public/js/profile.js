@@ -1,4 +1,4 @@
-import { $, $$, state, h, icon, api, modal, closeModal, formTask, formError, fileField, readFile, bindClick, toast, redraw, empty, rupiah, pageLinks, category } from './core.js?v=account-3';
+import { $, $$, state, h, icon, api, modal, closeModal, formTask, formError, fileField, readFile, bindClick, toast, redraw, empty, rupiah, pageLinks, category } from './core.js?v=discovery-1';
 
 export function userAvatar(user, extra = '') {
   return '<span class="avatar av-dm person-avatar ' + h(extra) + '">' + (user.avatar ? '<img alt="" src="' + h(user.avatar) + '">' : icon(user.admin ? 'shield' : 'user', 24)) + '</span>';
@@ -6,13 +6,30 @@ export function userAvatar(user, extra = '') {
 export function profileHeader(user, role = user.admin ? 'Admin toko' : 'Member') {
   return '<div class="person-card"><div class="person-banner">' + (user.banner ? '<img alt="Banner profil" src="' + h(user.banner) + '">' : '<span>PROFILE / ' + icon('star', 24) + '</span>') + '</div><div class="person-details">' + userAvatar(user, 'person-large') + '<div class="person-identity"><h2>' + h(user.name) + '</h2><p>@' + h(user.username || user.name) + '</p><span class="person-role">' + h(role) + '</span></div></div></div>';
 }
+function passwordDone() {
+  state.user=null;state.afterLogin=null;closeModal();window.dispatchEvent(new Event('jb-expired'));window.dispatchEvent(new Event('jb-login'));toast('Password berhasil diubah. Masuk dengan password baru.');
+}
+function passwordInputs(){return '<label class="field">Password baru<input name="password" type="password" minlength="8" required autocomplete="new-password"></label><label class="field">Ulangi password baru<input name="confirm" type="password" minlength="8" required autocomplete="new-password"></label>';}
+function checkPassword(fd){if(fd.get('password')!==fd.get('confirm'))throw new Error('Konfirmasi password tidak cocok.');}
+function editPassword(){
+  if(state.user.admin){const p=modal('Ubah password admin','<div class="account-comic"><span>★ ADMIN SECURITY</span><h3>ADMIN PASSWORD</h3><p>Ubah ADMIN_PASSWORD di Environment Variables Vercel, lalu redeploy. Akun admin tidak menggunakan Gmail member.</p></div><button class="btn" data-back>Kembali ke edit profil</button>');bindClick(p,'[data-back]',editProfile);return;}
+  const p=modal('Ubah password','<div class="account-comic"><span>★ ACCOUNT SECURITY</span><h3>GANTI PASSWORD!</h3><p>Masukkan password lama untuk mengamankan akun.</p></div><form class="fields"><label class="field">Password lama<input name="oldPassword" type="password" required autocomplete="current-password"></label>'+passwordInputs()+formError+'<button class="btn ink" type="submit">Simpan password baru</button><button class="btn yellow" type="button" data-forgot>Lupa password lama? Pakai OTP Gmail</button><button class="btn" type="button" data-back>Kembali ke edit profil</button></form>');
+  bindClick(p,'[data-back]',editProfile);bindClick(p,'[data-forgot]',otpPassword);
+  formTask($('form',p),async fd=>{checkPassword(fd);await api('/api/profile/password','POST',{oldPassword:fd.get('oldPassword'),password:fd.get('password')});passwordDone();});
+}
+function otpPassword(){
+  const p=modal('Verifikasi Gmail','<div class="account-comic"><span>★ OTP SECURITY</span><h3>VERIFIKASI GMAIL!</h3><p>Kode akan dikirim ke Gmail akun ini, berlaku 5 menit.</p></div><form class="fields"><button class="btn yellow" type="button" data-send>Kirim kode OTP</button><label class="field">Kode OTP<div class="otp-row"><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"><button class="btn" type="button" data-paste>Tempel</button></div></label>'+passwordInputs()+formError+'<button class="btn ink" type="submit">Verifikasi &amp; simpan password</button><button class="btn" type="button" data-back>Kembali</button></form>');
+  bindClick(p,'[data-back]',editPassword);bindClick(p,'[data-send]',async()=>{const b=$('[data-send]',p);b.disabled=true;try{await api('/api/profile/password/otp','POST');b.textContent='Kirim ulang kode OTP';toast('Cek Gmail terdaftar dan folder spam.');}finally{b.disabled=false;}});
+  bindClick(p,'[data-paste]',async()=>{try{$('[name=code]',p).value=(await navigator.clipboard.readText()).trim().slice(0,6);}catch{toast('Tekan lama kolom kode untuk menempel.');}});
+  formTask($('form',p),async fd=>{checkPassword(fd);await api('/api/profile/password/reset','POST',{code:fd.get('code'),password:fd.get('password')});passwordDone();});
+}
 export function editProfile() {
   const user = state.user;
   const p = modal('Edit profil', '<div data-profile-preview>' + profileHeader(user) + '</div><form class="fields person-form"><label class="field">Nama tampilan<input required name="name" maxlength="40" value="' + h(user.name) + '"><small>Nama boleh sama dengan pengguna lain. Username untuk login tetap @' + h(user.username || user.name) + '.</small></label>' +
     '<button class="btn mini" type="button" data-reset-name>Kembalikan nama ke username</button>' +
     fileField('Foto profil', 'avatar', 'PNG, JPG, WebP atau GIF, maks. 1 MB.') + (user.avatar ? '<label class="check"><input type="checkbox" name="removeAvatar"> Hapus foto profil</label>' : '') +
     fileField('Banner profil', 'banner', 'PNG, JPG, WebP atau GIF, maks. 2 MB. Rasio 3:1 disarankan.') + (user.banner ? '<label class="check"><input type="checkbox" name="removeBanner"> Hapus banner</label>' : '') +
-    '<small>Nama, username, foto dan banner dapat dilihat oleh pengguna lain yang masuk ke store. Gmail dan password tidak ditampilkan.</small>' + formError + '<button type="submit" class="btn ink">' + icon('check', 18) + ' Simpan profil</button></form>');
+    '<small>Nama, username, foto dan banner dapat dilihat oleh pengguna lain yang masuk ke store. Gmail dan password tidak ditampilkan.</small>' + formError + '<button type="submit" class="btn ink">' + icon('check', 18) + ' Simpan profil</button></form><section class="password-section"><strong>Keamanan akun</strong><button class="btn yellow" type="button" data-edit-password>Ubah password '+icon('arrow',16)+'</button></section>');
   const form = $('form', p), urls = new Map();
   function cleanup() { for (const url of urls.values()) URL.revokeObjectURL(url); urls.clear(); }
   $('#dialog').addEventListener('close', cleanup, { once: true });
@@ -26,6 +43,7 @@ export function editProfile() {
     }
     $('[data-profile-preview]', p).innerHTML = profileHeader(draft);
   }
+  bindClick(p, '[data-edit-password]', () => {cleanup();editPassword();});
   form.addEventListener('input', preview);
   form.addEventListener('change', preview);
   bindClick(p, '[data-reset-name]', () => { form.elements.name.value = user.username || user.name; preview(); });
