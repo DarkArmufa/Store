@@ -30,7 +30,7 @@ begin
    if not exists(select 1 from jsonb_array_elements(w) a where public.sg_match(d,a.value)) then return false; end if;
   else
    v:=d #> string_to_array(k,'.');
-   if case when jsonb_typeof(w)='object' then exists(select 1 from jsonb_object_keys(w) a where left(a,1)='$') else false end then
+   if (case when jsonb_typeof(w)='object' then exists(select 1 from jsonb_object_keys(w) a where left(a,1)='$') else false end) then
     for o,x in select key,value from jsonb_each(w) loop
      case o
       when '$ne' then b:=not public.sg_eq(v,x);
