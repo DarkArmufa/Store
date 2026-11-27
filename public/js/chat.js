@@ -26,8 +26,8 @@ import {
   confirmAction,
   pageLinks,
   redraw,
-} from './core.js?v=account-3';
-import { userAvatar, profileHeader } from './profile.js?v=account-3';
+} from './core.js?v=discovery-1';
+import { userAvatar, profileHeader } from './profile.js?v=discovery-1';
 
 let tab = 'inbox',
   search = '',
@@ -143,7 +143,7 @@ function editSpace(type, room) {
 function newDirect() {
   const p = modal(
     'Chat privat',
-    '<form class="fields"><label class="field">Username tujuan<input name="target" minlength="3" maxlength="24" required autocomplete="off" placeholder="Username member"></label>' +
+    '<a class="btn yellow" href="#/cari-user">' + icon('search', 17) + ' Cari user lewat nama atau username</a><form class="fields"><label class="field">Username tujuan<input name="target" minlength="3" maxlength="24" required autocomplete="off" placeholder="Username member"></label>' +
       formError +
       '<button class="btn ink" type="submit">' +
       icon('chat', 17) +
@@ -601,7 +601,7 @@ export async function chatPage(root, roomId, signal, adminPanel = false) {
     icon('search', 16) +
     '<input type="search" maxlength="60" aria-label="Cari percakapan" placeholder="Cari percakapan…" value="' +
     h(search) +
-    '"></div><div class="chat-tabs">' +
+    '"></div><a class="btn discovery-inbox-link" href="#/cari-user">' + icon('search', 16) + ' Cari user baru</a><div class="chat-tabs">' +
     tabs
       .map(
         ([k, t]) =>
