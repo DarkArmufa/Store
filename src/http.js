@@ -5,6 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { expect, HttpError, MiB } from './common.js';
+import { accountRoutes } from './account-admin.js';
 import { makeAuth } from './auth.js';
 import { catalogRoutes } from './catalog.js';
 import { socialRoutes } from './social.js';
@@ -102,6 +103,7 @@ export function makeServer(db, config) {
   on('POST', '/api/auth/logout', 'public', auth.logout);
   on('GET', '/api/push/key', 'public', async () => ({ publicKey: (await push.keys()).publicKey }));
   on('POST', '/api/push/subscribe', 'member', auth.refreshPush);
+  accountRoutes(on, db, config, auth);
   profileRoutes(on, db, auth);
   catalogRoutes(on, db);
   socialRoutes(on, db);
