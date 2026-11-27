@@ -7,10 +7,10 @@ function mockRoot() {
   return { innerHTML: '', querySelector: () => panel, panel };
 }
 
-test('Panel admin hanya menampilkan stok, kategori, identitas, dan media sosial', async () => {
+test('Panel admin menampilkan stok, kategori, identitas, media sosial, kelola user dan SMTP', async () => {
   const root = mockRoot();
   await adminPage(root, 'kategori');
-  assert.deepEqual([...root.innerHTML.matchAll(/href="#\/admin\/([^" ]+)"/g)].map(m => m[1]), ['stok', 'kategori', 'identitas', 'sosial']);
+  assert.deepEqual([...root.innerHTML.matchAll(/href="#\/admin\/([^" ]+)"/g)].map(m => m[1]), ['stok', 'kategori', 'identitas', 'sosial', 'user', 'smtp']);
   assert.match(root.innerHTML, /class="active" href="#\/admin\/kategori"/);
   assert.doesNotMatch(root.innerHTML, /Percakapan|admin\/percakapan/);
 });
