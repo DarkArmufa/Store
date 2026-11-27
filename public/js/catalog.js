@@ -20,9 +20,9 @@ import {
   toast,
   pageLinks,
   confirmAction,
-} from './core.js?v=account-3';
-import { startDirect } from './chat.js?v=account-3';
-import { socialHome } from './social.js?v=account-3';
+} from './core.js?v=discovery-1';
+import { startDirect } from './chat.js?v=discovery-1';
+import { socialHome } from './social.js?v=discovery-1';
 
 const homeCover = () =>
   '<section class="cover"><div class="cover-art"><img src="/assets/cover.webp" width="1150" height="862" alt="Ilustrasi komik gamer berjaket jingga yang mengulurkan stik game" fetchpriority="high"></div><div class="cover-copy"><span class="slug">' +
@@ -101,6 +101,19 @@ function card(s) {
     icon('external', 16) +
     '</span></div></div></a>'
   );
+}
+// Admin controls are outside the stock link to avoid nested interactive elements.
+export function adminStockCard(s) {
+  return '<div class="stock-moderation">' + card(s) +
+    '<div class="stock-moderation-actions"><a class="btn mini" href="#/edit/' + h(s.id) + '">' + icon('edit', 16) + ' Edit</a>' +
+    '<button class="btn mini stock-remove" type="button" data-remove-stock="' + h(s.id) + '">' + icon('trash', 16) + ' Hapus</button></div></div>';
+}
+function confirmStockDelete(s, after) {
+  return confirmAction('Hapus postingan ini?', 'Postingan "' + s.title + '" milik ' + s.seller + ' beserta foto akan dihapus permanen dari etalase. Akun penjual tidak ikut dihapus.', 'Hapus postingan', async () => {
+    await api('/api/stocks/' + encodeURIComponent(s.id), 'DELETE');
+    toast('Postingan berhasil dihapus.');
+    await after();
+  });
 }
 export async function catalogPage(root, { home = false, mine = false, admin = false } = {}) {
   const filters = {
@@ -208,9 +221,21 @@ export async function catalogPage(root, { home = false, mine = false, admin = fa
       } else {
         results.innerHTML =
           '<div class="stocks-grid">' +
-          data.items.map(card).join('') +
+          data.items.map(admin && state.user?.admin ? adminStockCard : card).join('') +
           '</div>' +
           pageLinks(data.page, data.pages);
+        if (admin && state.user?.admin) {
+          $$('[data-remove-stock]', results).forEach(b => {
+            b.onclick = () => {
+              const stock = data.items.find(s => s.id === b.dataset.removeStock);
+              if (!stock) return;
+              confirmStockDelete(stock, async () => {
+                if (data.items.length === 1 && filters.page > 1) filters.page--;
+                if (root.isConnected) await load();
+              });
+            };
+          });
+        }
         $$('[data-page]', results).forEach(
           (b) =>
             (b.onclick = () => {
@@ -295,7 +320,7 @@ export async function detailPage(root, id) {
     rupiah(s.price) +
     '</strong><div class="byline">' +
     icon(s.source === 'admin' ? 'shield' : 'user', 17) +
-    h(s.seller) +
+    (s.source === 'member' ? '<a class="seller-profile-link" href="#/cari-user/' + h(s.ownerId) + '">' + h(s.seller) + '</a>' : h(s.seller)) +
     ' <span>· ' +
     day(s.createdAt) +
     '</span></div><hr><h3>Deskripsi akun</h3><p class="prose">' +
@@ -305,7 +330,9 @@ export async function detailPage(root, id) {
     (manage
       ? '<a class="btn yellow" href="#/edit/' + h(s.id) + '">' + icon('edit', 17) + ' Edit stok</a>'
       : '') +
+    (state.user?.admin ? '<button class="btn stock-remove" type="button" data-admin-delete>' + icon('trash', 17) + ' Hapus postingan</button>' : '') +
     '</div></div></article>';
+  bindClick(root, '[data-admin-delete]', () => confirmStockDelete(s, () => navigate('/admin/stok')));
   bindClick(root, '[data-seller]', () =>
     startDirect(s.ownerId, true, 'Halo, aku mau tanya soal ' + s.title + ' (' + rupiah(s.price) + ').'),
   );
