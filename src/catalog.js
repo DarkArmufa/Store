@@ -254,7 +254,8 @@ export function catalogRoutes(on, db) {
   );
   on('DELETE', '/api/stocks/:id', 'member', async ({ params, user }) => {
     const row = await editable(params.id, user);
-    await stocks.deleteOne({ _id: row._id, ownerId: row.ownerId });
+    const result = await stocks.deleteOne({ _id: row._id, ownerId: row.ownerId });
+    expect(result.deletedCount === 1, 404, 'Stok sudah dihapus atau tidak ditemukan.');
     return { ok: true };
   });
 }
