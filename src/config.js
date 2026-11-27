@@ -20,13 +20,13 @@ export function readAdminState(path) {
 
 export function loadConfig() {
   const envPath = fileURLToPath(new URL('../.env', import.meta.url));
-  if (existsSync(envPath)) process.loadEnvFile(envPath);
+  if (!process.env.VERCEL && existsSync(envPath)) process.loadEnvFile(envPath);
   const { ADMIN_USERNAME, ADMIN_PASSWORD, SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_SERVICE_ROLE_KEY } = process.env;
   if (!SUPABASE_URL) throw new Error('Isi SUPABASE_URL di Environment Variables.');
   let url;
   try { url=new URL(SUPABASE_URL); } catch { throw new Error('SUPABASE_URL tidak valid.'); }
   if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) throw new Error('SUPABASE_URL harus berupa HTTPS Project URL tanpa path.');
-  const supabaseKey=SUPABASE_SECRET_KEY || SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseKey=(SUPABASE_SECRET_KEY || SUPABASE_SERVICE_ROLE_KEY || '').trim();
   if (!supabaseKey || supabaseKey.startsWith('sb_publishable_')) throw new Error('Isi SUPABASE_SECRET_KEY (secret server) atau SUPABASE_SERVICE_ROLE_KEY.');
   if (!ADMIN_PASSWORD || Buffer.byteLength(ADMIN_PASSWORD)>256) throw new Error('Isi ADMIN_PASSWORD (maksimal 256 byte).');
   const adminName = username(ADMIN_USERNAME || 'armufa');
