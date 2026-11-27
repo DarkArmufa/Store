@@ -1,4 +1,4 @@
-import {$,$$,h,api,modal,closeModal,toast,formTask,formError,bindClick,confirmAction,state} from './core.js?v=account-3';
+import {$,$$,h,api,modal,closeModal,toast,formTask,formError,bindClick,confirmAction,state} from './core.js?v=discovery-1';
 export function forgotPassword(back) {
   const p=modal('Lupa password','<div class="account-comic"><span>★ ACCOUNT RECOVERY</span><h3>RESET PASSWORD!</h3><p>Masukkan Gmail yang terdaftar. Kode berlaku 5 menit.</p></div><form class="fields"><label class="field">Gmail<input name="gmail" type="email" required maxlength="254" autocomplete="email"></label>'+formError+'<button class="btn yellow" type="submit">Kirim kode OTP →</button><button class="btn" type="button" data-back>Kembali masuk</button></form>');
   bindClick(p,'[data-back]',back);
