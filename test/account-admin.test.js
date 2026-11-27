@@ -17,7 +17,7 @@ function fixture(){
  };}};
  const config={adminSessionSecret:'test-secret',smtpTransport:async m=>sent.push(m)};
  accountRoutes((m,p,a,h)=>routes.set(m+' '+p,{access:a,handle:h}),db,config,{throttle:async()=>{}});
- const call=(m,p,body={},params={})=>routes.get(m+' '+p).handle({body,params,user:{id:'@admin'},req:{headers:{},socket:{remoteAddress:'test'}}});
+ const call=(m,p,body={},params={},user={id:'@admin'})=>routes.get(m+' '+p).handle({body,params,user,req:{headers:{},socket:{remoteAddress:'test'}}});
  for(const n of ['settings','users','sessions','push_devices','rooms','profiles','listings'])db.collection(n);
  tables.get('users').push({_id:'u1',name:'Member',gmailKey:'member@gmail.com'});
  return {call,routes,tables,sent,config};
@@ -45,4 +45,34 @@ test('Ban/unban/delete routes admin-only, deletion cleans account and personal s
  f.tables.get('sessions').push({userId:'u1'});await action('ban');assert.equal(user.banned,true);assert.equal(f.tables.get('sessions').length,0);await action('unban');assert.equal(user.banned,false);
  f.tables.get('rooms').push({ownerId:'u1',type:'group',members:['u1','u2'],active:true,inviteToken:'abc'});f.tables.get('profiles').push({_id:'u1'});f.tables.get('listings').push({ownerId:'u1'});
  await action('delete');assert.equal(f.tables.get('users').length,0);assert.equal(f.tables.get('profiles').length,0);assert.equal(f.tables.get('listings').length,0);assert.equal(f.tables.get('rooms')[0].active,false);assert.equal(f.tables.get('rooms')[0].inviteToken,undefined);
+});
+
+test('Profile password change requires old password and revokes sessions and outstanding OTP',async()=>{
+ const f=fixture(),u=f.tables.get('users')[0],member={id:'u1'};
+ u.salt='salt1';u.hash=scryptSync('oldpassword',u.salt,64).toString('hex');u.resetHash='old-otp';u.resetUntil=Date.now()+300000;
+ const change=(body,user=member)=>f.call('POST','/api/profile/password',body,{},user);
+ assert.equal(f.routes.get('POST /api/profile/password').access,'member');
+ await assert.rejects(change({oldPassword:'wrong',password:'newpassword'}),{status:400});
+ await assert.rejects(change({oldPassword:'oldpassword',password:'oldpassword'}),{status:400});
+ await assert.rejects(change({oldPassword:'oldpassword',password:'short'}),{status:400});
+ await assert.rejects(change({oldPassword:'oldpassword',password:'newpassword'},{id:'@admin',admin:true}),{status:403});
+ f.tables.get('sessions').push({userId:'u1'},{userId:'u2'});f.tables.get('push_devices').push({userId:'u1'});
+ await change({oldPassword:'oldpassword',password:'newpassword'});
+ assert.equal(u.hash,scryptSync('newpassword',u.salt,64).toString('hex'));assert.ok(u.authVersion);assert.equal(u.resetHash,undefined);assert.equal(u.resetUntil,undefined);
+ assert.deepEqual(f.tables.get('sessions'),[{userId:'u2'}]);assert.equal(f.tables.get('push_devices').length,0);
+ await assert.rejects(change({oldPassword:'oldpassword',password:'nextpassword'}),{status:400});
+});
+test('Profile OTP targets signed-in member only, consumes code once and rejects banned users',async()=>{
+ const f=fixture();await f.call('PATCH','/api/admin/smtp',{gmail:'sender@gmail.com',sender:'AVERSTORE',password:'abcdefghijklmnop'});
+ const m={id:'u1'},other={id:'u2'},u=f.tables.get('users')[0];
+ f.tables.get('users').push({_id:'u2',gmailKey:'other@gmail.com'});
+ const send=(body,user=m)=>f.call('POST','/api/profile/password/otp',body,{},user);
+ const reset=(body,user=m)=>f.call('POST','/api/profile/password/reset',body,{},user);
+ for(const path of ['/api/profile/password/otp','/api/profile/password/reset'])assert.equal(f.routes.get('POST '+path).access,'member');
+ await send({gmail:'other@gmail.com'});assert.equal(f.sent[0].to,'member@gmail.com');
+ const body={code:f.sent[0].code,password:'newpassword123',gmail:'other@gmail.com'};
+ await assert.rejects(reset(body,other),{status:400});
+ await reset(body);assert.equal(u.hash,scryptSync(body.password,u.salt,64).toString('hex'));assert.equal(f.tables.get('users')[1].hash,undefined);
+ await assert.rejects(reset(body),{status:400});u.banned=true;
+ await assert.rejects(send({},m),{status:403});await assert.rejects(reset(body,m),{status:403});
 });
