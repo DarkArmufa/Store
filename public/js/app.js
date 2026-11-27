@@ -16,15 +16,16 @@ import {
   bootstrap,
   navigate,
   redraw,
-} from './core.js?v=account-3';
-import { catalogPage, detailPage, stockForm } from './catalog.js?v=account-3';
-import { chatPage, clearChatState, invitePage } from './chat.js?v=account-3';
-import { forgotPassword } from './account.js?v=account-3';
-import { adminPage } from './admin.js?v=account-3';
-import { socialPage } from './social.js?v=account-3';
-import { profilePage, userAvatar } from './profile.js?v=account-3';
-import { supported, permissionStatus, preparePush, reconnectPush } from './push.js?v=account-3';
-import { mountPushGate } from './push-gate.js?v=account-3';
+} from './core.js?v=discovery-1';
+import { catalogPage, detailPage, stockForm } from './catalog.js?v=discovery-1';
+import { chatPage, clearChatState, invitePage } from './chat.js?v=discovery-1';
+import { forgotPassword } from './account.js?v=discovery-1';
+import { adminPage } from './admin.js?v=discovery-1';
+import { socialPage } from './social.js?v=discovery-1';
+import { discoveryPage } from './discovery.js?v=discovery-1';
+import { profilePage, userAvatar } from './profile.js?v=discovery-1';
+import { supported, permissionStatus, preparePush, reconnectPush } from './push.js?v=discovery-1';
+import { mountPushGate } from './push-gate.js?v=discovery-1';
 
 let currentPushGate;
 let controller,
@@ -47,6 +48,7 @@ function chrome() {
   const links = [
     ['/', 'store', 'Etalase', ['', 'stok']],
     ['/chat', 'chat', 'Ruang chat', ['chat', 'join']],
+    ['/cari-user', 'search', 'Cari user', ['cari-user']],
     ['/milik', 'box', 'Stok saya', ['milik', 'jual', 'edit']],
   ];
   links.push(['/profil', 'user', 'Profil', ['profil']]);
@@ -237,6 +239,7 @@ function login(register = false, initialUsername = '') {
 }
 function gate(root, route) {
   const descriptions = {
+    'cari-user': 'Masuk untuk mencari profil dan menghubungi member.',
     chat: 'Masuk untuk mengobrol, membuat grup, dan mengirim lampiran.',
     join: 'Masuk atau daftar untuk menggunakan Link GB. Undangan tetap terbuka setelah login.',
     jual: 'Masuk untuk memasang akun di etalase.',
@@ -271,7 +274,7 @@ async function render() {
   $('#main').replaceChildren(root);
   root.innerHTML = busy();
   try {
-    if (['chat', 'join', 'milik', 'jual', 'edit', 'admin', 'profil'].includes(route) && !state.user) {
+    if (['chat', 'join', 'milik', 'jual', 'edit', 'admin', 'profil', 'cari-user'].includes(route) && !state.user) {
       gate(root, route);
       return;
     }
@@ -287,6 +290,7 @@ async function render() {
     if (!route || (route === 'stok' && !id)) await catalogPage(root, { home: !route });
     else if (route === 'sosial') socialPage(root);
     else if (route === 'stok' && id) await detailPage(root, id);
+    else if (route === 'cari-user') await discoveryPage(root, signal, id);
     else if (route === 'profil') await profilePage(root, signal);
     else if (route === 'milik') await catalogPage(root, { mine: true });
     else if (route === 'jual' || (route === 'edit' && id)) await stockForm(root, id);
