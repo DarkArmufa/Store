@@ -17,9 +17,10 @@ import {
   bootstrap,
   redraw,
   warn,
-} from './core.js?v=supabase-2';
-import { catalogPage } from './catalog.js?v=supabase-2';
-import { socialAdmin } from './social.js?v=supabase-2';
+} from './core.js?v=account-3';
+import { catalogPage } from './catalog.js?v=account-3';
+import { smtpPage, usersPage } from './account.js?v=account-3';
+import { socialAdmin } from './social.js?v=account-3';
 
 const colors = [
   ['yellow', 'Kuning'],
@@ -175,6 +176,8 @@ export async function adminPage(root, section = 'stok') {
     ['kategori', 'tag', 'Kategori'],
     ['identitas', 'settings', 'Identitas web'],
     ['sosial', 'users', 'Media sosial'],
+    ['user', 'users', 'Kelola user'],
+    ['smtp', 'settings', 'SMTP Email'],
   ];
   if (!pages.some((p) => p[0] === section)) section = 'stok';
   root.innerHTML =
@@ -198,4 +201,6 @@ export async function adminPage(root, section = 'stok') {
   if (section === 'kategori') categories(panel);
   if (section === 'identitas') identity(panel);
   if (section === 'sosial') await socialAdmin(panel);
+  if (section === 'user') await usersPage(panel);
+  if (section === 'smtp') await smtpPage(panel);
 }
