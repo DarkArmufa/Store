@@ -1,4 +1,4 @@
-import { api } from './core.js?v=supabase-2';
+import { api } from './core.js?v=account-3';
 export const supported = () => window.isSecureContext && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
 export function permissionStatus() {
   if (!window.isSecureContext) return 'Alamat website belum aman (HTTP). Buka domain HTTPS dengan sertifikat valid; IP:port HTTP tidak bisa mengaktifkan notifikasi.';
