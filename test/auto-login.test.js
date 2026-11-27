@@ -133,3 +133,15 @@ test('Display name is independent of username and survives login/restart without
   await assert.rejects(b.login({req:f.req(),res:f.response(),body:{username:'Nama baru',password:'password-uji',subscription}}),{status:401});
   const saved=f.lists.get('users').get(logged.user.id);assert.equal(saved.name,'member_uji');assert.equal(saved.nameKey,'member_uji');
 });
+
+test('Ban dan perubahan versi autentikasi menolak sesi lama serta register ulang', async t=>{
+  const f=fixture(t),a=f.create(), logged=await f.login(a);
+  const row=[...f.lists.get('users').values()][0];
+  row.banned=true;
+  assert.equal(await a.get(f.req(logged.cookie)),null);
+  await assert.rejects(a.login({req:f.req(),res:f.response(),body:{username:'member_uji',password:'password-uji',subscription}}),{status:403});
+  await assert.rejects(f.login(a),{status:403});
+  row.banned=false;row.authVersion='new-version';
+  assert.equal(await a.get(f.req(logged.cookie)),null);
+  const fresh=await f.login(a);assert.ok(await a.get(f.req(fresh.cookie)));
+});
