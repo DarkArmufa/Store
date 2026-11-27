@@ -1,4 +1,4 @@
-import { $, $$, state, h, icon, api, modal, closeModal, formTask, formError, fileField, readFile, bindClick, toast, redraw, empty, rupiah, pageLinks, category } from './core.js?v=supabase-2';
+import { $, $$, state, h, icon, api, modal, closeModal, formTask, formError, fileField, readFile, bindClick, toast, redraw, empty, rupiah, pageLinks, category } from './core.js?v=account-3';
 
 export function userAvatar(user, extra = '') {
   return '<span class="avatar av-dm person-avatar ' + h(extra) + '">' + (user.avatar ? '<img alt="" src="' + h(user.avatar) + '">' : icon(user.admin ? 'shield' : 'user', 24)) + '</span>';
