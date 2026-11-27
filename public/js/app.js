@@ -16,14 +16,15 @@ import {
   bootstrap,
   navigate,
   redraw,
-} from './core.js?v=supabase-2';
-import { catalogPage, detailPage, stockForm } from './catalog.js?v=supabase-2';
-import { chatPage, clearChatState, invitePage } from './chat.js?v=supabase-2';
-import { adminPage } from './admin.js?v=supabase-2';
-import { socialPage } from './social.js?v=supabase-2';
-import { profilePage, userAvatar } from './profile.js?v=supabase-2';
-import { supported, permissionStatus, preparePush, reconnectPush } from './push.js?v=supabase-2';
-import { mountPushGate } from './push-gate.js?v=supabase-2';
+} from './core.js?v=account-3';
+import { catalogPage, detailPage, stockForm } from './catalog.js?v=account-3';
+import { chatPage, clearChatState, invitePage } from './chat.js?v=account-3';
+import { forgotPassword } from './account.js?v=account-3';
+import { adminPage } from './admin.js?v=account-3';
+import { socialPage } from './social.js?v=account-3';
+import { profilePage, userAvatar } from './profile.js?v=account-3';
+import { supported, permissionStatus, preparePush, reconnectPush } from './push.js?v=account-3';
+import { mountPushGate } from './push-gate.js?v=account-3';
 
 let currentPushGate;
 let controller,
@@ -186,6 +187,7 @@ function login(register = false, initialUsername = '') {
       (register ? 'Minimal 8 karakter' : 'Password kamu') +
       '"></label>' +
       '<div class="push-gate"><b>Notifikasi wajib</b><small>Untuk pesan grup, chat pribadi, dan chat admin. Isi pesan tidak ditampilkan di layar kunci.</small><p data-push-status role="status"></p><button type="button" class="btn yellow" data-enable-push hidden>Aktifkan notifikasi</button><button type="button" class="btn yellow" data-retry-push hidden>Coba lagi koneksi</button></div>' +
+      (!register ? '<button class="btn" type="button" data-forgot>Lupa password?</button>' : '') +
       formError +
       (register ? '<button type="button" class="btn" data-existing-login hidden>Sudah punya akun? Masuk</button>' : '') +
       '<button class="btn ink" type="submit" disabled>' +
@@ -194,6 +196,7 @@ function login(register = false, initialUsername = '') {
       '</button></form>',
   );
   const nameInput = $('input[name=username]', p);
+  bindClick(p, '[data-forgot]', () => { currentPushGate?.dispose(); forgotPassword(() => login(false, nameInput.value)); });
   nameInput.value = initialUsername;
   bindClick(p, '[data-login]', () => login(false, nameInput.value));
   bindClick(p, '[data-register]', () => login(true, nameInput.value));
