@@ -1,5 +1,5 @@
-import { $, $$, state, h, icon, api, modal, closeModal, toast, formTask, confirmAction, formError, bindClick, bootstrap, redraw, empty } from './core.js?v=account-3';
-import { socialIcons, socialKeys, socialIcon, socialColor } from './social-icons.js?v=account-3';
+import { $, $$, state, h, icon, api, modal, closeModal, toast, formTask, confirmAction, formError, bindClick, bootstrap, redraw, empty } from './core.js?v=discovery-1';
+import { socialIcons, socialKeys, socialIcon, socialColor } from './social-icons.js?v=discovery-1';
 
 // Only web URLs are rendered as links, even if old database data is malformed.
 export function webUrl(value) {
