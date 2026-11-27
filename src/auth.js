@@ -35,7 +35,7 @@ function clientIP(req) {
   return (process.env.VERCEL ? req.headers['x-vercel-forwarded-for']?.split(',')[0]?.trim() || req.headers['x-real-ip'] : null) || req.socket?.remoteAddress || 'unknown';
 }
 const emptySalt = randomBytes(16).toString('hex');
-const publicUser = (user) => ({ id: user._id, name: user.name, admin: false });
+const publicUser = (user) => ({ id: user._id, name: user.name, admin: false, authVersion: user.authVersion || null });
 
 export function makeAuth(db, config, push) {
   const users = db.collection('users'),
@@ -85,13 +85,18 @@ export function makeAuth(db, config, push) {
     if (a.deletedCount || m.deletedCount) await push.detach(key);
   }
   async function begin(req, res, user, subscription) {
+    const authVersion = user.authVersion || null;
+    if (!user.admin) {
+      const current = await users.findOne({ _id: user.id });
+      expect(current && !current.banned && !current.deleting && (current.authVersion || null) === authVersion, 403, 'Akun tidak aktif atau kredensial berubah.');
+    }
     user = await profileFor(db, user);
     const domain = sessionDomain(req);
     await revoke(req);
     const token = randomBytes(32).toString('hex'), key = tokenKey(token);
     const expiresAt = new Date(Date.now() + sessionLifetime);
     const collection = user.admin ? adminSessions : sessions;
-    const record = { _id: key, domain, expiresAt, ...(user.admin ? { revision } : { userId: user.id }) };
+    const record = { _id: key, domain, expiresAt, ...(user.admin ? { revision } : { userId: user.id, authVersion }) };
     await collection.insertOne(record);
     try { await push.attach(user, key, expiresAt, subscription); }
     catch (e) { await collection.deleteOne({ _id: key }); throw e; }
@@ -106,8 +111,8 @@ export function makeAuth(db, config, push) {
     if (a) return { session: a, collection: adminSessions, user: await profileFor(db, admin) };
     const session = await sessions.findOne(filter);
     if (!session) return null;
-    const user = await users.findOne({ _id: session.userId }, { projection: { name: 1 } });
-    return user ? { session, collection: sessions, user: await profileFor(db, publicUser(user)) } : null;
+    const user = await users.findOne({ _id: session.userId }, { projection: { name: 1, banned: 1, deleting: 1, authVersion: 1 } });
+    return user && !user.banned && !user.deleting && (user.authVersion || null) === (session.authVersion || null) ? { session, collection: sessions, user: await profileFor(db, publicUser(user)) } : null;
   }
   async function get(req, res) {
     const found = await lookup(req);
@@ -157,6 +162,7 @@ export function makeAuth(db, config, push) {
       // Validate the request domain before committing a new account.
       sessionDomain(req);
       async function signInRegistered(user, recovered) {
+        expect(!user.banned && !user.deleting, 403, 'Akun diblokir. Hubungi admin.');
         try {
           return { ...await begin(req, res, publicUser(user), subscription), recovered };
         } catch (e) {
@@ -215,7 +221,10 @@ export function makeAuth(db, config, push) {
       } else {
         const stored = await users.findOne({ nameKey });
         const hash = await derive(password, stored?.salt || emptySalt, 64);
-        if (stored && timingSafeEqual(hash, Buffer.from(stored.hash, 'hex'))) user = publicUser(stored);
+        if (stored && timingSafeEqual(hash, Buffer.from(stored.hash, 'hex'))) {
+          expect(!stored.banned && !stored.deleting, 403, 'Akun diblokir. Hubungi admin.');
+          user = publicUser(stored);
+        }
       }
       expect(user, 401, 'Username atau password salah.');
       return begin(req, res, user, subscription);
