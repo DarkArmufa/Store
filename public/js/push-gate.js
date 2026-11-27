@@ -1,4 +1,4 @@
-import { supported, permissionStatus, preparePush, subscription } from './push.js?v=supabase-2';
+import { supported, permissionStatus, preparePush, subscription } from './push.js?v=account-3';
 
 // Browser permission and delivery readiness are separate states.
 export function mountPushGate({ enable, retry, status, submit }, deps = {
