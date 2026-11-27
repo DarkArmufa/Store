@@ -26,8 +26,8 @@ import {
   confirmAction,
   pageLinks,
   redraw,
-} from './core.js?v=supabase-2';
-import { userAvatar, profileHeader } from './profile.js?v=supabase-2';
+} from './core.js?v=account-3';
+import { userAvatar, profileHeader } from './profile.js?v=account-3';
 
 let tab = 'inbox',
   search = '',
