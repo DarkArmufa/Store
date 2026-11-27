@@ -1,4 +1,4 @@
-import { createHmac, randomInt, randomBytes, scrypt } from 'node:crypto';
+import { createHmac, randomInt, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { expect, gmailKey, field, pageNumber, escapedRegex, ADMIN } from './common.js';
 import { seal, unseal, sendGmail } from './smtp.js';
@@ -27,23 +27,48 @@ export function accountRoutes(on,db,config,auth) {
     await auth.throttle('smtp-test:'+user.id,5,60000);const s=await smtp();
     try{await sendMail(s,gmailKey(body.gmail||s.gmail));}catch{expect(false,502,'SMTP gagal. Periksa App Password dan koneksi Gmail.');}return {ok:true};
   });
-  on('POST','/api/auth/forgot','public',async({req,body})=>{
-    const mail=gmailKey(body.gmail);await auth.throttle('forgot-ip:'+ip(req),10,900000);await auth.throttle('forgot-mail:'+mail,3,900000);
-    const s=await smtp();const u=await users.findOne({gmailKey:mail});
+  function newPassword(password){expect(typeof password==='string'&&password.length>=8&&Buffer.byteLength(password)<=256,400,'Password minimal 8 karakter dan maksimal 256 byte.');return password;}
+  async function requestOtp(req,mail,uid){
+    await auth.throttle('forgot-ip:'+ip(req),10,900000);await auth.throttle('forgot-mail:'+mail,3,900000);
+    const s=await smtp();const u=await users.findOne({gmailKey:mail,...(uid?{_id:uid}:{})});
     if(!u||u.banned||u.deleting)return generic;
     const code=String(randomInt(100000,1000000)), resetHash=hash(mail,code);
     const result=await users.updateOne({_id:u._id,banned:{$ne:true},deleting:{$ne:true}},{$set:{resetHash,resetUntil:Date.now()+300000}});
     if(!result.matchedCount)return generic;
-    try{await sendMail(s,mail,code);}catch{await users.updateOne({_id:u._id,resetHash},{$unset:resetFields});console.warn('[smtp] reset delivery failed');}
+    try{await sendMail(s,mail,code);}catch{await users.updateOne({_id:u._id,resetHash},{$unset:resetFields});console.warn('[smtp] reset delivery failed');if(uid)expect(false,502,'Gagal mengirim OTP. Hubungi admin.');}
     return generic;
-  });
-  on('POST','/api/auth/reset','public',async({req,body})=>{
-    const mail=gmailKey(body.gmail),code=String(body.code||'');await auth.throttle('reset-ip:'+ip(req),20,900000);await auth.throttle('reset-mail:'+mail,5,900000);
+  }
+  async function resetPassword(req,mail,body,uid){
+    const code=String(body.code||'');await auth.throttle('reset-ip:'+ip(req),20,900000);await auth.throttle('reset-mail:'+mail,5,900000);
     expect(/^\d{6}$/.test(code),400,'Kode harus 6 angka.');
-    const password=body.password;expect(typeof password==='string'&&password.length>=8&&Buffer.byteLength(password)<=256,400,'Password minimal 8 karakter dan maksimal 256 byte.');
+    const password=newPassword(body.password);
     const salt=randomBytes(16).toString('hex'), passwordHash=(await derive(password,salt,64)).toString('hex');
-    const u=await users.findOneAndUpdate({gmailKey:mail,resetHash:hash(mail,code),resetUntil:{$gt:Date.now()},banned:{$ne:true},deleting:{$ne:true}},{$set:{salt,hash:passwordHash,authVersion:fresh()},$unset:resetFields},{projection:{_id:1}});
+    const u=await users.findOneAndUpdate({gmailKey:mail,...(uid?{_id:uid}:{}),resetHash:hash(mail,code),resetUntil:{$gt:Date.now()},banned:{$ne:true},deleting:{$ne:true}},{$set:{salt,hash:passwordHash,authVersion:fresh()},$unset:resetFields},{projection:{_id:1}});
     expect(u,400,'Kode salah, kedaluwarsa, atau sudah digunakan.');await revoke(u._id);return {ok:true};
+  }
+  async function ownMember(user){
+    expect(user.id!==ADMIN&&!user.admin,403,'Password admin toko dikelola melalui Environment Variables Vercel.');
+    const u=await users.findOne({_id:user.id,banned:{$ne:true},deleting:{$ne:true}});
+    expect(u,403,'Akun tidak tersedia.');return u;
+  }
+  on('POST','/api/auth/forgot','public',async({req,body})=>requestOtp(req,gmailKey(body.gmail)));
+  on('POST','/api/auth/reset','public',async({req,body})=>resetPassword(req,gmailKey(body.gmail),body));
+  on('POST','/api/profile/password/otp','member',async({req,user})=>{
+    const u=await ownMember(user);return requestOtp(req,u.gmailKey,u._id);
+  });
+  on('POST','/api/profile/password/reset','member',async({req,user,body})=>{
+    const u=await ownMember(user);return resetPassword(req,u.gmailKey,body,u._id);
+  });
+  on('POST','/api/profile/password','member',async({user,body})=>{
+    await auth.throttle('change-password:'+user.id,5,900000);
+    const u=await ownMember(user),old=body.oldPassword,password=newPassword(body.password);
+    expect(typeof old==='string'&&old.length>0&&Buffer.byteLength(old)<=256,400,'Isi password lama.');
+    expect(typeof u.salt==='string'&&/^[a-f0-9]{128}$/i.test(u.hash||''),400,'Gunakan pemulihan OTP Gmail.');
+    expect(timingSafeEqual(await derive(old,u.salt,64),Buffer.from(u.hash,'hex')),400,'Password lama salah.');
+    expect(password!==old,400,'Password baru harus berbeda dari password lama.');
+    const salt=randomBytes(16).toString('hex'), passwordHash=(await derive(password,salt,64)).toString('hex');
+    const changed=await users.findOneAndUpdate({_id:u._id,hash:u.hash,salt:u.salt,banned:{$ne:true},deleting:{$ne:true}},{$set:{salt,hash:passwordHash,authVersion:fresh()},$unset:resetFields},{projection:{_id:1}});
+    expect(changed,409,'Password telah berubah. Masuk ulang.');await revoke(u._id);return {ok:true};
   });
   on('GET','/api/admin/users','admin',async({query})=>{
     const q=(query.get('q')||'').trim().slice(0,100),page=pageNumber(query.get('page')),size=20;
