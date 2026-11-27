@@ -17,10 +17,10 @@ import {
   bootstrap,
   redraw,
   warn,
-} from './core.js?v=account-3';
-import { catalogPage } from './catalog.js?v=account-3';
-import { smtpPage, usersPage } from './account.js?v=account-3';
-import { socialAdmin } from './social.js?v=account-3';
+} from './core.js?v=discovery-1';
+import { catalogPage } from './catalog.js?v=discovery-1';
+import { smtpPage, usersPage } from './account.js?v=discovery-1';
+import { socialAdmin } from './social.js?v=discovery-1';
 
 const colors = [
   ['yellow', 'Kuning'],
