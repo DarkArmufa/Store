@@ -12,6 +12,7 @@ import { socialRoutes } from './social.js';
 import { makePush } from './push.js';
 import { chatRoutes } from './chat.js';
 import { profileRoutes } from './profile.js';
+import { discoveryRoutes } from './discovery.js';
 import { serveBranding } from './branding.js';
 
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
@@ -105,6 +106,7 @@ export function makeServer(db, config) {
   on('POST', '/api/push/subscribe', 'member', auth.refreshPush);
   accountRoutes(on, db, config, auth);
   profileRoutes(on, db, auth);
+  discoveryRoutes(on, db, auth);
   catalogRoutes(on, db);
   socialRoutes(on, db);
   chatRoutes(on, db, config, auth, push);
