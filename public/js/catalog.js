@@ -20,9 +20,9 @@ import {
   toast,
   pageLinks,
   confirmAction,
-} from './core.js?v=supabase-2';
-import { startDirect } from './chat.js?v=supabase-2';
-import { socialHome } from './social.js?v=supabase-2';
+} from './core.js?v=account-3';
+import { startDirect } from './chat.js?v=account-3';
+import { socialHome } from './social.js?v=account-3';
 
 const homeCover = () =>
   '<section class="cover"><div class="cover-art"><img src="/assets/cover.webp" width="1150" height="862" alt="Ilustrasi komik gamer berjaket jingga yang mengulurkan stik game" fetchpriority="high"></div><div class="cover-copy"><span class="slug">' +
